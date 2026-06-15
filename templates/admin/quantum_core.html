@@ -1,0 +1,242 @@
+{% extends "base.html" %}
+
+{% block title %}Quantum Core - {{ panel_name }}{% endblock %}
+
+{% block header_title %}Quantum Core Security{% endblock %}
+
+{% block breadcrumbs %}
+<div class="breadcrumb">
+    <a href="{{ url_for('dashboard') }}" class="breadcrumb-item">Dashboard</a>
+    <span class="breadcrumb-separator"><i class="fas fa-chevron-right"></i></span>
+    <a href="{{ url_for('admin_dashboard') }}" class="breadcrumb-item">Admin</a>
+    <span class="breadcrumb-separator"><i class="fas fa-chevron-right"></i></span>
+    <span class="breadcrumb-item active">Quantum Core</span>
+</div>
+{% endblock %}
+
+{% block content %}
+{% if not quantum_core_available %}
+<div class="card" style="margin-bottom: 2rem;">
+    <div class="card-header">
+        <h3 class="card-title">
+            <i class="fas fa-exclamation-triangle"></i>
+            Quantum Core Unavailable
+        </h3>
+    </div>
+    <div class="empty-state">
+        <i class="fas fa-shield-alt"></i>
+        <p>Quantum Core security module is not available</p>
+        <p style="font-size: 0.875rem; color: var(--text-muted);">Check the server logs for more information</p>
+    </div>
+</div>
+{% else %}
+<!-- Status Overview -->
+<div class="grid grid-4" style="margin-bottom: 2rem;">
+    <div class="stat-card">
+        <div class="stat-icon {% if quantum_core_status.enabled %}success{% else %}danger{% endif %}">
+            <i class="fas fa-shield-alt"></i>
+        </div>
+        <div class="stat-content">
+            <div class="stat-label">Quantum Core</div>
+            <div class="stat-value">{% if quantum_core_status.enabled %}Active{% else %}Inactive{% endif %}</div>
+        </div>
+    </div>
+
+    <div class="stat-card">
+        <div class="stat-icon {% if quantum_core_status.ddos_protection %}success{% else %}secondary{% endif %}">
+            <i class="fas fa-fire"></i>
+        </div>
+        <div class="stat-content">
+            <div class="stat-label">DDoS Protection</div>
+            <div class="stat-value">{% if quantum_core_status.ddos_protection %}Enabled{% else %}Disabled{% endif %}</div>
+        </div>
+    </div>
+
+    <div class="stat-card">
+        <div class="stat-icon {% if quantum_core_status.waf %}success{% else %}secondary{% endif %}">
+            <i class="fas fa-filter"></i>
+        </div>
+        <div class="stat-content">
+            <div class="stat-label">WAF</div>
+            <div class="stat-value">{% if quantum_core_status.waf %}Enabled{% else %}Disabled{% endif %}</div>
+        </div>
+    </div>
+
+    <div class="stat-card">
+        <div class="stat-icon {% if quantum_core_status.rate_limiting %}success{% else %}secondary{% endif %}">
+            <i class="fas fa-tachometer-alt"></i>
+        </div>
+        <div class="stat-content">
+            <div class="stat-label">Rate Limiting</div>
+            <div class="stat-value">{% if quantum_core_status.rate_limiting %}Enabled{% else %}Disabled{% endif %}</div>
+        </div>
+    </div>
+</div>
+
+<!-- Details & Banned IPs -->
+<div class="grid grid-2" style="margin-bottom: 2rem;">
+    <!-- Configuration -->
+    <div class="card">
+        <div class="card-header">
+            <h3 class="card-title">
+                <i class="fas fa-cog"></i>
+                Configuration
+            </h3>
+            <a href="{{ url_for('admin_settings') }}#quantum" class="btn btn-sm btn-outline">
+                <i class="fas fa-edit"></i> Edit Settings
+            </a>
+        </div>
+
+        <div style="display: grid; gap: 1rem;">
+            <div style="padding: 1rem; background: var(--bg-secondary); border-radius: 0.5rem;">
+                <div style="display: flex; justify-content: space-between; align-items: center;">
+                    <span style="color: var(--text-muted);">Rate Limit Requests</span>
+                    <span class="badge badge-info">{{ quantum_core_status.rate_limit_requests }}</span>
+                </div>
+            </div>
+            <div style="padding: 1rem; background: var(--bg-secondary); border-radius: 0.5rem;">
+                <div style="display: flex; justify-content: space-between; align-items: center;">
+                    <span style="color: var(--text-muted);">Rate Limit Window</span>
+                    <span class="badge badge-info">{{ quantum_core_status.rate_limit_window }}s</span>
+                </div>
+            </div>
+            <div style="padding: 1rem; background: var(--bg-secondary); border-radius: 0.5rem;">
+                <div style="display: flex; justify-content: space-between; align-items: center;">
+                    <span style="color: var(--text-muted);">Banned IPs</span>
+                    <span class="badge badge-{{ 'danger' if quantum_core_status.banned_ips_count > 0 else 'secondary' }}">{{ quantum_core_status.banned_ips_count }}</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Quick Actions -->
+    <div class="card">
+        <div class="card-header">
+            <h3 class="card-title">
+                <i class="fas fa-bolt"></i>
+                Quick Actions
+            </h3>
+        </div>
+
+        <div class="grid grid-1" style="gap: 1rem;">
+            <button class="btn btn-primary btn-block" onclick="refreshStatus()">
+                <i class="fas fa-sync-alt"></i> Refresh Status
+            </button>
+            <a href="{{ url_for('admin_settings') }}" class="btn btn-outline btn-block">
+                <i class="fas fa-cog"></i> Configure Settings
+            </a>
+        </div>
+    </div>
+</div>
+
+<!-- Banned IPs -->
+<div class="card">
+    <div class="card-header">
+        <h3 class="card-title">
+            <i class="fas fa-ban"></i>
+            Banned IP Addresses
+        </h3>
+        <button class="btn btn-sm btn-outline" onclick="refreshStatus()">
+            <i class="fas fa-sync-alt"></i> Refresh
+        </button>
+    </div>
+
+    {% if quantum_core_status.banned_ips %}
+    <div class="table-responsive">
+        <table class="table">
+            <thead>
+                <tr>
+                    <th>IP Address</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody id="bannedIpsTable">
+                {% for ip in quantum_core_status.banned_ips %}
+                <tr>
+                    <td>
+                        <div style="display: flex; align-items: center; gap: 0.5rem;">
+                            <div class="user-avatar" style="width: 24px; height: 24px; font-size: 0.7rem; background-color: var(--danger);">
+                                <i class="fas fa-ban"></i>
+                            </div>
+                            <span>{{ ip }}</span>
+                        </div>
+                    </td>
+                    <td>
+                        <button class="btn btn-sm btn-success" onclick="unbanIp('{{ ip }}')">
+                            <i class="fas fa-check"></i> Unban
+                        </button>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <div class="empty-state">
+        <i class="fas fa-check-circle"></i>
+        <p>No IP addresses are currently banned</p>
+    </div>
+    {% endif %}
+</div>
+{% endif %}
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    // Refresh status
+    async function refreshStatus() {
+        showLoading();
+        try {
+            const response = await fetch('/admin/quantum-core/status');
+            const result = await response.json();
+            
+            if (result.success) {
+                window.location.reload();
+            } else {
+                showToast(result.error || 'Failed to refresh status', 'danger');
+            }
+        } catch (error) {
+            console.error('Refresh error:', error);
+            showToast('Network error: ' + error.message, 'danger');
+        } finally {
+            hideLoading();
+        }
+    }
+
+    // Unban IP
+    async function unbanIp(ip) {
+        const ok = await confirmAction({
+            title: 'Unban IP Address',
+            message: `Are you sure you want to unban ${ip}?`,
+            iconClass: 'fa-unlock',
+            iconWrapClass: 'success',
+            confirmLabel: 'Unban',
+            confirmClass: 'primary'
+        });
+        
+        if (!ok) return;
+
+        showLoading();
+
+        try {
+            const response = await fetch(`/admin/quantum-core/unban/${encodeURIComponent(ip)}`, {
+                method: 'POST'
+            });
+
+            const result = await response.json();
+
+            if (result.success) {
+                showToast(`Successfully unbanned ${ip}`, 'success');
+                window.location.reload();
+            } else {
+                showToast(result.error || 'Failed to unban IP', 'danger');
+            }
+        } catch (error) {
+            console.error('Unban error:', error);
+            showToast('Network error: ' + error.message, 'danger');
+        } finally {
+            hideLoading();
+        }
+    }
+</script>
+{% endblock %}

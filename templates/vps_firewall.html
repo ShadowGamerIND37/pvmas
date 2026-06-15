@@ -1,0 +1,254 @@
+{% extends "base.html" %}
+{% block title %}Firewall - {{ vps.hostname or vps.container_name }} - {{ panel_name }}{% endblock %}
+{% block header_title %}Firewall{% endblock %}
+{% block breadcrumbs %}
+<div class="breadcrumb">
+    <a href="{{ url_for('dashboard') }}" class="breadcrumb-item">Dashboard</a>
+    <span class="breadcrumb-separator"><i class="fas fa-chevron-right"></i></span>
+    <a href="{{ url_for('vps_list') }}" class="breadcrumb-item">My VPS</a>
+    <span class="breadcrumb-separator"><i class="fas fa-chevron-right"></i></span>
+    <a href="{{ url_for('vps_detail', vps_id=vps.id) }}" class="breadcrumb-item">{{ vps.hostname or vps.container_name }}</a>
+    <span class="breadcrumb-separator"><i class="fas fa-chevron-right"></i></span>
+    <span class="breadcrumb-item active">Firewall</span>
+</div>
+{% endblock %}
+{% block content %}
+<style>
+@keyframes pulse-glow {
+    0%, 100% { box-shadow: 0 0 5px var(--accent-primary); }
+    50% { box-shadow: 0 0 20px var(--accent-primary), 0 0 30px var(--accent-primary); }
+}
+@keyframes slide-in-left {
+    from { opacity: 0; transform: translateX(-20px); }
+    to { opacity: 1; transform: translateX(0); }
+}
+@keyframes fade-in-up {
+    from { opacity: 0; transform: translateY(15px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+.firewall-hero { animation: fade-in-up 0.5s ease-out; }
+.add-rule-card { animation: fade-in-up 0.6s ease-out 0.1s backwards; }
+.rules-card { animation: fade-in-up 0.7s ease-out 0.2s backwards; }
+.rule-row { animation: slide-in-left 0.4s ease-out; }
+.rule-row:hover {
+    background: rgba(var(--accent-primary-rgb), 0.05) !important;
+    transform: translateX(5px);
+}
+.firewall-shield {
+    background: linear-gradient(135deg, var(--accent-primary), var(--accent-primary-hover));
+    box-shadow: 0 10px 30px rgba(var(--accent-primary-rgb), 0.3);
+    animation: pulse-glow 3s infinite ease-in-out;
+}
+</style>
+
+<!-- Firewall Hero -->
+<div class="card firewall-hero" style="margin-bottom: 1.5rem;">
+    <div style="display: flex; align-items: center; gap: 1.5rem; flex-wrap: wrap;">
+        <div style="display: flex; align-items: center; gap: 1rem;">
+            <div class="user-avatar firewall-shield" style="width: 72px; height: 72px; border-radius: 16px;">
+                <i class="fas fa-shield-alt" style="font-size: 2.25rem;"></i>
+            </div>
+            <div>
+                <h2 style="font-size: 1.75rem; margin-bottom: 0.25rem; background: linear-gradient(90deg, var(--accent-primary), var(--accent-secondary)); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;">
+                    {{ vps.hostname or vps.container_name }} - Firewall
+                </h2>
+                <div style="display: flex; gap: 1rem; flex-wrap: wrap; align-items: center;">
+                    <span class="badge badge-info" style="background: rgba(var(--accent-primary-rgb), 0.15); border: 1px solid var(--accent-primary); color: var(--accent-primary);">
+                        <i class="fas fa-server"></i> ID: {{ vps.id }}
+                    </span>
+                    <span class="badge" style="background: rgba(74, 222, 128, 0.15); border: 1px solid #4ade80; color: #4ade80;">
+                        <i class="fas fa-check-circle"></i> {{ rules|length }} Rules Active
+                    </span>
+                </div>
+            </div>
+        </div>
+       
+        <div style="margin-left: auto;">
+            <a href="{{ url_for('vps_detail', vps_id=vps.id) }}" class="btn btn-outline" style="border-radius: 12px; padding: 0.75rem 1.25rem;">
+                <i class="fas fa-arrow-left"></i>
+                <span>Back to VPS</span>
+            </a>
+        </div>
+    </div>
+</div>
+
+<div class="grid grid-2">
+    <!-- Add Rule Card -->
+    <div class="card add-rule-card" style="border-radius: 16px;">
+        <h3 style="margin-bottom: 1.25rem; display: flex; align-items: center; gap: 0.75rem;">
+            <i class="fas fa-plus-circle" style="color: var(--accent-primary); font-size: 1.5rem;"></i>
+            <span style="font-size: 1.25rem;">Add New Rule</span>
+        </h3>
+        <form id="addRuleForm" style="display: flex; flex-direction: column; gap: 1.1rem;">
+            <div class="form-row">
+                <div class="form-group">
+                    <label class="form-label" style="font-weight: 600;">Direction</label>
+                    <select class="form-control" id="ruleDirection" required style="border-radius: 10px;">
+                        <option value="inbound">Inbound</option>
+                        <option value="outbound">Outbound</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label class="form-label" style="font-weight: 600;">Protocol</label>
+                    <select class="form-control" id="ruleProtocol" style="border-radius: 10px;">
+                        <option value="tcp,udp">TCP & UDP</option>
+                        <option value="tcp">TCP</option>
+                        <option value="udp">UDP</option>
+                        <option value="icmp">ICMP</option>
+                    </select>
+                </div>
+            </div>
+            <div class="form-row">
+                <div class="form-group">
+                    <label class="form-label" style="font-weight: 600;">Port (optional)</label>
+                    <input type="text" class="form-control" id="rulePort" placeholder="80 or 80-100" style="border-radius: 10px;">
+                </div>
+                <div class="form-group">
+                    <label class="form-label" style="font-weight: 600;">Priority</label>
+                    <input type="number" class="form-control" id="rulePriority" value="50" min="1" max="100" style="border-radius: 10px;">
+                </div>
+            </div>
+            <div class="form-row">
+                <div class="form-group">
+                    <label class="form-label" style="font-weight: 600;">Source (optional)</label>
+                    <input type="text" class="form-control" id="ruleSource" placeholder="192.168.1.0/24" style="border-radius: 10px;">
+                </div>
+                <div class="form-group">
+                    <label class="form-label" style="font-weight: 600;">Destination (optional)</label>
+                    <input type="text" class="form-control" id="ruleDestination" placeholder="10.0.0.1" style="border-radius: 10px;">
+                </div>
+            </div>
+            <div class="form-group">
+                <label class="form-label" style="font-weight: 600;">Action</label>
+                <select class="form-control" id="ruleAction" style="border-radius: 10px;">
+                    <option value="deny">Deny</option>
+                    <option value="allow">Allow</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label class="form-label" style="font-weight: 600;">Description</label>
+                <input type="text" class="form-control" id="ruleDescription" placeholder="e.g., Block SSH from external" style="border-radius: 10px;">
+            </div>
+            <button type="submit" class="btn btn-primary" style="border-radius: 12px; padding: 0.9rem 1.5rem; font-weight: 600; font-size: 1rem;">
+                <i class="fas fa-plus"></i>
+                <span>Add Rule</span>
+            </button>
+        </form>
+    </div>
+
+    <!-- Rules List -->
+    <div class="card rules-card" style="grid-column: span 2; border-radius: 16px;">
+        <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 1.25rem;">
+            <h3 style="display: flex; align-items: center; gap: 0.75rem; font-size: 1.25rem;">
+                <i class="fas fa-list-ul" style="color: var(--accent-primary); font-size: 1.5rem;"></i>
+                <span>Firewall Rules ({{ rules|length }})</span>
+            </h3>
+        </div>
+        <div style="overflow-x: auto; border-radius: 12px;">
+            <table class="table" style="border-spacing: 0;">
+                <thead>
+                    <tr>
+                        <th style="background: rgba(var(--accent-primary-rgb), 0.08); border-bottom: 2px solid var(--accent-primary); padding: 1rem;">Priority</th>
+                        <th style="background: rgba(var(--accent-primary-rgb), 0.08); border-bottom: 2px solid var(--accent-primary); padding: 1rem;">Direction</th>
+                        <th style="background: rgba(var(--accent-primary-rgb), 0.08); border-bottom: 2px solid var(--accent-primary); padding: 1rem;">Protocol</th>
+                        <th style="background: rgba(var(--accent-primary-rgb), 0.08); border-bottom: 2px solid var(--accent-primary); padding: 1rem;">Port</th>
+                        <th style="background: rgba(var(--accent-primary-rgb), 0.08); border-bottom: 2px solid var(--accent-primary); padding: 1rem;">Source</th>
+                        <th style="background: rgba(var(--accent-primary-rgb), 0.08); border-bottom: 2px solid var(--accent-primary); padding: 1rem;">Destination</th>
+                        <th style="background: rgba(var(--accent-primary-rgb), 0.08); border-bottom: 2px solid var(--accent-primary); padding: 1rem;">Action</th>
+                        <th style="background: rgba(var(--accent-primary-rgb), 0.08); border-bottom: 2px solid var(--accent-primary); padding: 1rem;">Status</th>
+                        <th style="background: rgba(var(--accent-primary-rgb), 0.08); border-bottom: 2px solid var(--accent-primary); padding: 1rem;">Description</th>
+                        <th style="background: rgba(var(--accent-primary-rgb), 0.08); border-bottom: 2px solid var(--accent-primary); padding: 1rem; text-align: right;">Actions</th>
+                    </tr>
+                </thead>
+                <tbody id="rulesTableBody">
+                    {% for rule in rules %}
+                    <tr data-rule-id="{{ rule.id }}" class="rule-row" style="transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1); cursor: default;">
+                        <td style="padding: 1rem;"><span class="badge" style="background: rgba(99, 102, 241, 0.15); border: 1px solid #6366f1; color: #6366f1; border-radius: 8px;">{{ rule.priority }}</span></td>
+                        <td style="padding: 1rem;"><span class="badge badge-{{ 'info' if rule.direction == 'inbound' else 'secondary' }}" style="border-radius: 8px;">{{ rule.direction }}</span></td>
+                        <td style="padding: 1rem;"><span class="badge" style="border-radius: 8px;">{{ rule.protocol }}</span></td>
+                        <td style="padding: 1rem;">{{ rule.port or '-' }}</td>
+                        <td style="padding: 1rem;">{{ rule.source or '-' }}</td>
+                        <td style="padding: 1rem;">{{ rule.destination or '-' }}</td>
+                        <td style="padding: 1rem;"><span class="badge badge-{{ 'success' if rule.action == 'allow' else 'danger' }}" style="border-radius: 8px;">{{ rule.action }}</span></td>
+                        <td style="padding: 1rem;"><span class="badge badge-{{ 'success' if rule.enabled else 'secondary' }}" style="border-radius: 8px;">{{ 'Enabled' if rule.enabled else 'Disabled' }}</span></td>
+                        <td style="padding: 1rem;">{{ rule.description or '-' }}</td>
+                        <td style="padding: 1rem; text-align: right;">
+                            <div style="display: flex; gap: 0.6rem; justify-content: flex-end;">
+                                <button class="btn btn-sm btn-outline" onclick="toggleRule({{ rule.id }})" style="border-radius: 8px;">
+                                    <i class="fas fa-power-off"></i>
+                                </button>
+                                <button class="btn btn-sm btn-danger" onclick="deleteRule({{ rule.id }})" style="border-radius: 8px;">
+                                    <i class="fas fa-trash"></i>
+                                </button>
+                            </div>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<script>
+document.getElementById('addRuleForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const formData = {
+        direction: document.getElementById('ruleDirection').value,
+        protocol: document.getElementById('ruleProtocol').value,
+        port: document.getElementById('rulePort').value,
+        priority: document.getElementById('rulePriority').value,
+        source: document.getElementById('ruleSource').value,
+        destination: document.getElementById('ruleDestination').value,
+        action: document.getElementById('ruleAction').value,
+        description: document.getElementById('ruleDescription').value
+    };
+
+    try {
+        const res = await fetch('{{ url_for("firewall_add", vps_id=vps.id) }}', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify(formData)
+        });
+        if (res.ok) {
+            location.reload();
+        }
+    } catch (err) {
+        console.error(err);
+    }
+});
+
+async function deleteRule(ruleId) {
+    const ok = await confirmAction({
+        title: 'Delete Firewall Rule',
+        message: 'Are you sure you want to delete this rule?',
+        iconClass: 'fa-trash',
+        iconWrapClass: 'danger',
+        confirmLabel: 'Delete',
+        confirmClass: 'danger'
+    });
+    
+    if (!ok) return;
+    
+    try {
+        const res = await fetch(`{{ url_for('firewall_delete', vps_id=vps.id, rule_id=0) }}`.replace('0', ruleId), {
+            method: 'POST'
+        });
+        if (res.ok) location.reload();
+    } catch (err) {
+        console.error(err);
+    }
+}
+
+async function toggleRule(ruleId) {
+    try {
+        const res = await fetch(`{{ url_for('firewall_toggle', vps_id=vps.id, rule_id=0) }}`.replace('0', ruleId), {
+            method: 'POST'
+        });
+        if (res.ok) location.reload();
+    } catch (err) {
+        console.error(err);
+    }
+}
+</script>
+{% endblock %}
